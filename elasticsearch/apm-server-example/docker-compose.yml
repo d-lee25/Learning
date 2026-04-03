@@ -1,0 +1,92 @@
+version: '3.8'
+
+services:
+  elasticsearch:
+    image: docker.artifactory.code.dodiis.mil/elasticsearch:8.15.3
+    ports:
+      - "9200:9200"
+    environment:
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      #- bootstrap.memory_lock=true
+    healthcheck:
+      test: curl -fs http://localhost:9200/_cluster/health || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 2
+
+  kibana:
+    image: docker.artifactory.code.dodiis.mil/kibana:8.15.3
+    ports:
+      - "5605:5601"
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - xpack.security.enabled=false
+    depends_on:
+      - elasticsearch
+    healthcheck:
+      test: curl -fs http://localhost:5601/api/status || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 2
+
+  apm-server:
+    image: docker.artifactory.code.dodiis.mil/dia-nmec-d3p/third-party-mirrored/ironbank/elastic/apm-server/apm-server:8.15.3
+    ports:
+      - "8200:8200"
+    command: > 
+      -e 
+      -E apm-server.host=0.0.0.0:8200
+      -E output.elasticsearch.hosts=["elasticsearch:9200"]
+      -E apm-server.kibana.enabled=true
+      -E apm-server.setup.kibana.host=http://kibana:5601
+     
+    environment:
+      - setup.template.enabled=false # Don't check for template
+      - LOGGING_TO_FILES=false
+      - LOGGING_TO_STDOUT=true
+      - LOGGING_LEVEL=debug
+      - ELASTIC_CONTAINER=true
+      
+      #- apm-server.data_streams.enabled=false  # some older versions elastic/apm
+    depends_on:
+      - elasticsearch
+      - kibana
+    healthcheck:
+      test: curl -fs http://localhost:8200/  || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 2
+    
+  classifier:
+    image: docker.artifactory.code.dodiis.mil/dia-nmec-d3p/d3p/software/apps/services/analytics/text_language_id:1.8.0-feature.00dc35b5
+    ports: 
+      - "5005:5000"
+    volumes: 
+      - ./model:/opt/model:ro
+    command: --host 0.0.0.0 --port 5000
+    environment:
+      # lang_id env
+      - d3p_log_level=INFO
+      - d3p_textid_model_path=/opt/model
+      # apm-server env
+      - d3p_elastic_apm_enabled=True
+      - d3p_elastic_apm_server_url=http://apm-server:8200
+      - d3p_elastic_log_level=DEBUG
+  
+    depends_on:
+      - apm-serve
+      
+
+networks:
+  default:
+    driver: bridge
+
+
+
+
+
+
+
+

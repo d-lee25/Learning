@@ -1,0 +1,38 @@
+Elastic Search tests
+
+Adding Bulk update
+
+curl -X PUT "localhost:9200/customer/_bulk?pretty" -H 'Content-Type: application/json' -d'
+{ "create": { } }
+{ "firstname": "Monica","lastname":"Rambeau"}
+{ "create": { } }
+{ "firstname": "Carol","lastname":"Danvers"}
+{ "create": { } }
+{ "firstname": "Wanda","lastname":"Maximoff"}
+{ "create": { } }
+{ "firstname": "Jennifer","lastname":"Takeda"}
+'
+
+
+Testing copying fields to new fields
+POST /customer/_update_by_query
+{
+  "script": {
+    "source": "ctx._source.middle_name = ctx._source.lastname",
+    "lang": "painless"
+  },
+  "query": {"exists": {"field": "firtname"}}
+}
+\\\\{b}\
+
+POST /customer/_update_by_query
+{
+"query": {
+  "exists": {"field": "lastname"}
+},
+"script": "ctx._source.middlename = ctx._source.firstname"
+
+}
+
+export ES_URL="https://172.18.0.2:9200/"
+export API_KEY="UFY4TnY0NEJDc0lzaTg1N25rV0I6UndsWDdqVjNScy15T2xKclp5cWx4Zw=="
